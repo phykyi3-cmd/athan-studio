@@ -1,0 +1,26 @@
+# Secrets & environment files (NEVER commit!)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+
+# Runtime backend user data, audio cache & uploads (NEVER commit user recordings!)
+backend/storage/
+backend/node_modules/
+
+# Flutter & Dart build artifacts (we ship production Web PWA via backend/public-web/)
+app/.dart_tool/
+app/.flutter-plugins*
+app/.packages
+app/build/
+app/android/.gradle/
+app/android/local.properties
+app/ios/Pods/
+app/macos/Flutter/ephemeral/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

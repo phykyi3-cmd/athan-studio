@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: athan-studio
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: UNLIMITED_TESTING_MODE
+        value: "false"
+      - key: FREE_DAILY_CHARS
+        value: "1000"
+      - key: PRO_SIGNUP_BONUS_CREDITS
+        value: "2500"
+      - key: VOICE_CLONE_CREDIT_COST
+        value: "500"
+      - key: DEFAULT_PAID_PROVIDER
+        value: gemini
+      - key: ADMIN_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FISH_AUDIO_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false

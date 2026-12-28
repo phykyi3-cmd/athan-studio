@@ -1,0 +1,38 @@
+app = "athan-studio"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8799"
+  UNLIMITED_TESTING_MODE = "false"
+  FREE_DAILY_CHARS = "1000"
+  PRO_SIGNUP_BONUS_CREDITS = "2500"
+  VOICE_CLONE_CREDIT_COST = "500"
+  ATHAN_STORAGE_DIR = "/data"
+
+[mounts]
+  source = "athan_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8799
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/api/v1/health"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
