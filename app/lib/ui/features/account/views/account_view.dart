@@ -18,6 +18,7 @@ class AccountView extends StatefulWidget {
 
 class _AccountViewState extends State<AccountView> {
   final TextEditingController _topupController = TextEditingController();
+  final TextEditingController _openrouterKeyController = TextEditingController();
   final TextEditingController _geminiKeyController = TextEditingController();
   final TextEditingController _fishKeyController = TextEditingController();
   final TextEditingController _elevenKeyController = TextEditingController();
@@ -25,6 +26,7 @@ class _AccountViewState extends State<AccountView> {
   @override
   void dispose() {
     _topupController.dispose();
+    _openrouterKeyController.dispose();
     _geminiKeyController.dispose();
     _fishKeyController.dispose();
     _elevenKeyController.dispose();
@@ -352,6 +354,23 @@ class _AccountViewState extends State<AccountView> {
                         ),
                       ),
                       const SizedBox(height: 15),
+                      _ByokField(
+                        provider: ApiProviderType.openrouter,
+                        controller: _openrouterKeyController,
+                        isSaved: vm.configuredKeys[ApiProviderType.openrouter] == true,
+                        maskedKey: vm.maskedKeys[ApiProviderType.openrouter],
+                        isBusy: vm.isBusy,
+                        badgeText: 'All-in-One',
+                        accent: AppTheme.neonGreen,
+                        onOpenPortal: () => _openApiKeyPortal(ApiProviderType.openrouter),
+                        onSaveTest: (k) =>
+                            vm.saveAndTestKey(ApiProviderType.openrouter, k, testNow: true),
+                        onClear: () {
+                          _openrouterKeyController.clear();
+                          vm.clearKey(ApiProviderType.openrouter);
+                        },
+                      ),
+                      const SizedBox(height: 14),
                       _ByokField(
                         provider: ApiProviderType.gemini,
                         controller: _geminiKeyController,

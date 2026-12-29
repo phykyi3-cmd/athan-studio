@@ -429,12 +429,14 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                         children: [
                           Expanded(
                             child: _EngineTile(
-                              title: 'F5 Myanmar',
-                              subtitle: 'Key မလို • Local',
-                              selected: vm.provider == ApiProviderType.localF5,
+                              title: 'OpenRouter',
+                              subtitle: vm.hasProviderKey(ApiProviderType.openrouter)
+                                  ? '✓ Key ချိတ်ပြီး'
+                                  : 'All-in-One',
+                              selected: vm.provider == ApiProviderType.openrouter,
                               onTap: () {
                                 setState(() => _showInlineKeyEditor = false);
-                                vm.setProvider(ApiProviderType.localF5);
+                                vm.setProvider(ApiProviderType.openrouter);
                               },
                             ),
                           ),
@@ -469,7 +471,8 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                         ],
                       ),
 
-                      if (vm.provider == ApiProviderType.fish ||
+                      if (vm.provider == ApiProviderType.openrouter ||
+                          vm.provider == ApiProviderType.fish ||
                           vm.provider == ApiProviderType.elevenlabs) ...[
                         const SizedBox(height: 12),
                         _InlineProviderKeyBox(
@@ -1167,9 +1170,11 @@ class _InlineProviderKeyBox extends StatelessWidget {
           if (showEditor) ...[
             const SizedBox(height: 6),
             Text(
-              provider == ApiProviderType.fish
-                  ? 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး Fish Audio API Key ကူးထည့်ပါ — ငွေမဖြည့်ရသေးရင်လည်း Free Tier (s3-pro-free) နဲ့ စမ်းသုံးနိုင်ပါတယ်။'
-                  : 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး ElevenLabs API Key ကို ကူးထည့်သိမ်းဆည်းပါ။',
+              provider == ApiProviderType.openrouter
+                  ? 'Backend Server မှာ OPENROUTER_API_KEY ထည့်ထားပြီးရင် Key ထပ်ထည့်စရာမလိုဘဲ Pro Credits နဲ့ တန်းသုံးနိုင်ပါတယ် (ကိုယ်ပိုင် Key သုံးချင်ရင်တော့ "Key သွားယူ ↗" မှ ယူထည့်နိုင်ပါတယ်)။'
+                  : provider == ApiProviderType.fish
+                      ? 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး Fish Audio API Key ကူးထည့်ပါ — ငွေမဖြည့်ရသေးရင်လည်း Free Tier (s3-pro-free) နဲ့ စမ်းသုံးနိုင်ပါတယ်။'
+                      : 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး ElevenLabs API Key ကို ကူးထည့်သိမ်းဆည်းပါ။',
               style: const TextStyle(
                 fontSize: 11,
                 color: AppTheme.textSecondary,

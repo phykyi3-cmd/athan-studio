@@ -34,11 +34,12 @@ export const config = {
 
   // Server-only Paid API keys (NEVER sent to mobile clients)
   keys: {
+    openrouter: (process.env.OPENROUTER_API_KEY || '').trim(),
     gemini: (process.env.GEMINI_API_KEY || '').trim(),
     fish: (process.env.FISH_AUDIO_API_KEY || '').trim(),
     elevenlabs: (process.env.ELEVENLABS_API_KEY || '').trim(),
   },
-  defaultPaidProvider: (process.env.DEFAULT_PAID_PROVIDER || 'gemini').trim().toLowerCase(),
+  defaultPaidProvider: (process.env.DEFAULT_PAID_PROVIDER || 'openrouter').trim().toLowerCase(),
 
   // Queue & Cache Controls
   maxConcurrentJobs: Math.max(1, Number(process.env.MAX_CONCURRENT_JOBS || 3)),
@@ -75,6 +76,7 @@ export function ensureStorageDirs() {
 
 export function getAvailablePaidProviders() {
   return {
+    openrouter: Boolean(config.keys.openrouter),
     gemini: Boolean(config.keys.gemini),
     fish: Boolean(config.keys.fish),
     elevenlabs: Boolean(config.keys.elevenlabs),

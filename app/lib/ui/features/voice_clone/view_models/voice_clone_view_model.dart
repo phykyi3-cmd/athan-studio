@@ -10,7 +10,7 @@ class VoiceCloneViewModel extends ChangeNotifier {
 
   final StudioRepository _repo;
 
-  ApiProviderType _provider = ApiProviderType.fish;
+  ApiProviderType _provider = ApiProviderType.openrouter;
   ApiProviderType get provider => _provider;
 
   Uint8List? _sampleBytes;
@@ -177,8 +177,9 @@ class VoiceCloneViewModel extends ChangeNotifier {
         applyFilter: _autoApplyFilter,
         filterStrength: _filterStrength,
       );
-      _successMessage = voice.status == 'ready_fish_inline'
-          ? '✓ "${voice.name}" ကို Fish Audio Zero-Shot Clone (Free Tier Compatible) ဖြင့် သိမ်းပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။'
+      _successMessage = voice.status == 'ready_fish_inline' ||
+              voice.status == 'ready_openrouter_clone'
+          ? '✓ "${voice.name}" ကို Zero-Shot Voice Clone (Free Tier Compatible) ဖြင့် သိမ်းပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။'
           : '✓ "${voice.name}" ကို အောင်မြင်စွာ Voice Clone လုပ်ပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။';
       _sampleBytes = null;
       _sampleFileName = null;

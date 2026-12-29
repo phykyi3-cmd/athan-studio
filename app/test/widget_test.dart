@@ -104,7 +104,7 @@ void main() {
 
     await tester.tap(find.text('အကောင့်/Key'));
     await tester.pumpAndSettle();
-    expect(find.text('Key သွားယူမယ်'), findsNWidgets(3));
+    expect(find.text('Key သွားယူမယ်'), findsNWidgets(4));
     expect(find.text('Pro Backend Server URL'), findsNothing);
   });
 }

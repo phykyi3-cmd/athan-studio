@@ -106,6 +106,7 @@ class SecureKeyVaultService {
   Future<Map<ApiProviderType, bool>> getConfiguredKeyMap() async {
     final result = <ApiProviderType, bool>{};
     for (final provider in [
+      ApiProviderType.openrouter,
       ApiProviderType.gemini,
       ApiProviderType.fish,
       ApiProviderType.elevenlabs,
@@ -119,6 +120,7 @@ class SecureKeyVaultService {
   Future<Map<ApiProviderType, String>> getMaskedKeyMap() async {
     final result = <ApiProviderType, String>{};
     for (final provider in [
+      ApiProviderType.openrouter,
       ApiProviderType.gemini,
       ApiProviderType.fish,
       ApiProviderType.elevenlabs,

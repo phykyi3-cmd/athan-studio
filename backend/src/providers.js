@@ -588,6 +588,127 @@ export async function synthesizeDemoAudio({ text }) {
   }
 }
 
+export async function synthesizeWithOpenRouter({
+  apiKey,
+  text,
+  voiceId = 'Puck',
+  mood = 'STORY',
+  targetSubModel = 'auto',
+  clonedVoiceMeta = null,
+}) {
+  if (!apiKey) throw new Error('OpenRouter API Key မထည့်ရသေးပါ။');
+  const styleInfo = MOOD_STYLES[mood] || MOOD_STYLES.STORY;
+  const geminiVoices = new Set(['Puck', 'Aoede', 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Leda', 'Orus']);
+  const elevenVoices = new Set(['george', 'sarah', 'adam', 'alice', 'bella', 'bill', 'brian', 'charlie', 'lily', 'roger']);
+
+  const useCloneRef = Boolean(clonedVoiceMeta?.samplePath && fs.existsSync(clonedVoiceMeta.samplePath));
+  const inputReferences = useCloneRef
+    ? [
+        {
+          type: 'input_audio',
+          input_audio: {
+            data: fs.readFileSync(clonedVoiceMeta.samplePath).toString('base64'),
+            format: 'wav',
+          },
+        },
+        ...(clonedVoiceMeta.refText && String(clonedVoiceMeta.refText).trim()
+          ? [{ type: 'text', text: String(clonedVoiceMeta.refText).trim() }]
+          : []),
+      ]
+    : null;
+
+  let candidates;
+  if (useCloneRef) {
+    candidates = [
+      { model: 'fish-audio/s3-pro', format: 'mp3', mime: 'audio/mpeg' },
+      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
+      { model: 'fish-audio/s2.1-pro-free:free', format: 'mp3', mime: 'audio/mpeg' },
+    ];
+  } else if (targetSubModel === 'elevenlabs') {
+    const elVoice = elevenVoices.has(String(voiceId).toLowerCase()) ? String(voiceId).toLowerCase() : 'sarah';
+    candidates = [
+      { model: 'elevenlabs/eleven-v4', voice: elVoice, format: 'mp3', mime: 'audio/mpeg' },
+      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
+    ];
+  } else if (targetSubModel === 'gemini' || geminiVoices.has(voiceId)) {
+    const gVoice = geminiVoices.has(voiceId) ? voiceId : 'Puck';
+    candidates = [
+      {
+        model: 'google/gemini-3.8-flash-tts',
+        voice: gVoice,
+        instructions: styleInfo.promptStyle,
+        format: 'wav',
+        mime: 'audio/wav',
+      },
+      {
+        model: 'google/gemini-3.8-flash-lite-tts',
+        voice: gVoice,
+        instructions: styleInfo.promptStyle,
+        format: 'wav',
+        mime: 'audio/wav',
+      },
+      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
+    ];
+  } else {
+    candidates = [
+      { model: 'fish-audio/s3-pro', format: 'mp3', mime: 'audio/mpeg' },
+      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
+      { model: 'fish-audio/s2.1-pro-free:free', format: 'mp3', mime: 'audio/mpeg' },
+    ];
+  }
+
+  let lastError = null;
+  for (const c of candidates) {
+    const payload = {
+      model: c.model,
+      input: text,
+      response_format: c.format,
+    };
+    if (c.voice) payload.voice = c.voice;
+    if (c.instructions) payload.instructions = c.instructions;
+    if (inputReferences) payload.input_references = inputReferences;
+
+    const res = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': config.publicBaseUrl || 'https://athan-studio.onrender.com',
+        'X-Title': 'Athan Studio Myanmar TTS',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      const arr = await res.arrayBuffer();
+      const respMime = (res.headers.get('content-type') || c.mime).split(';')[0].trim();
+      const ext = respMime.includes('wav') ? 'wav' : 'mp3';
+      return {
+        audioBuffer: Buffer.from(arr),
+        ext,
+        mimeType: respMime.startsWith('audio/') ? respMime : c.mime,
+        provider: 'openrouter',
+        modelUsed: c.model,
+      };
+    }
+
+    const errText = await res.text().catch(() => '');
+    console.error('[OpenRouter TTS]', { model: c.model, clone: useCloneRef, status: res.status, detail: errText.slice(0, 180) });
+    if (res.status === 401) {
+      throw Object.assign(
+        new Error('OpenRouter API Key မမှန်ကန်ပါ (HTTP 401) — Key အသစ် ပြန်စစ်ပေးပါ။'),
+        { statusCode: 401 },
+      );
+    }
+    lastError = new Error(`OpenRouter (${c.model}) HTTP ${res.status}: ${errText.slice(0, 220)}`);
+    if (![400, 402, 403, 404, 429, 500, 502, 503].includes(res.status)) {
+      break;
+    }
+  }
+
+  throw lastError || new Error('OpenRouter TTS synthesis failed');
+}
+
 export async function routePaidSynthesis({
   provider,
   text,
@@ -596,14 +717,30 @@ export async function routePaidSynthesis({
   clonedVoiceMeta = null,
   transientByokKey = '',
 }) {
-  const requested = (provider || config.defaultPaidProvider || 'gemini').toLowerCase();
+  const requested = (provider || config.defaultPaidProvider || 'openrouter').toLowerCase();
   const styleInfo = MOOD_STYLES[mood] || MOOD_STYLES.STORY;
+  const openrouterKey = config.keys.openrouter || (requested === 'openrouter' ? transientByokKey : '');
   const fishKey = config.keys.fish || (requested === 'fish' ? transientByokKey : '');
   const elevenKey = config.keys.elevenlabs || (requested === 'elevenlabs' ? transientByokKey : '');
   const geminiKey = config.keys.gemini || (requested === 'gemini' ? transientByokKey : '');
 
-  // 1. Cloned Voice synthesis path (Fish Audio -> ElevenLabs -> Local M4 F5-Myanmar-TTS -> Edge Burmese fallback)
+  // 1. Cloned Voice synthesis path (OpenRouter -> Fish Audio -> ElevenLabs -> Local M4 F5-Myanmar-TTS -> Edge Burmese)
   if (clonedVoiceMeta) {
+    if (requested === 'openrouter') {
+      if (!openrouterKey) {
+        throw Object.assign(
+          new Error('ဒီ OpenRouter Voice Clone ကို သုံးရန် OpenRouter API Key ထည့်ပေးဖို့ လိုအပ်ပါသည်။'),
+          { statusCode: 400 },
+        );
+      }
+      return synthesizeWithOpenRouter({
+        apiKey: openrouterKey,
+        text,
+        voiceId,
+        mood,
+        clonedVoiceMeta,
+      });
+    }
     if (requested === 'fish') {
       if (!fishKey) {
         throw Object.assign(
@@ -637,6 +774,9 @@ export async function routePaidSynthesis({
   }
 
   // 2. Preset Voice synthesis path
+  if (requested === 'openrouter' && openrouterKey) {
+    return synthesizeWithOpenRouter({ apiKey: openrouterKey, text, voiceId, mood });
+  }
   if (requested === 'fish' && fishKey) {
     return synthesizeWithFishAudio({ apiKey: fishKey, text, voiceId });
   }
@@ -647,7 +787,17 @@ export async function routePaidSynthesis({
     return synthesizeWithGemini({ apiKey: geminiKey, text, voiceId, mood });
   }
 
+  // If server has OPENROUTER_API_KEY configured, route ANY preset voice (Gemini/ElevenLabs/Fish) through OpenRouter!
   if (requested !== 'demo') {
+    if (config.keys.openrouter) {
+      return synthesizeWithOpenRouter({
+        apiKey: config.keys.openrouter,
+        text,
+        voiceId,
+        mood,
+        targetSubModel: requested,
+      });
+    }
     if (config.keys.gemini) {
       return synthesizeWithGemini({ apiKey: config.keys.gemini, text, voiceId: 'Puck', mood });
     }
@@ -673,9 +823,44 @@ export async function createClonedVoiceOnProvider({
   refText = '',
   transientByokKey = '',
 }) {
-  const chosen = (provider || (config.keys.fish ? 'fish' : config.keys.elevenlabs ? 'elevenlabs' : 'local-f5')).toLowerCase();
+  const chosen = (
+    provider ||
+    (config.keys.openrouter
+      ? 'openrouter'
+      : config.keys.fish
+        ? 'fish'
+        : config.keys.elevenlabs
+          ? 'elevenlabs'
+          : 'local-f5')
+  ).toLowerCase();
+  const openrouterKey = config.keys.openrouter || (chosen === 'openrouter' ? transientByokKey : '');
   const fishKey = config.keys.fish || (chosen === 'fish' ? transientByokKey : '');
   const elevenKey = config.keys.elevenlabs || (chosen === 'elevenlabs' ? transientByokKey : '');
+
+  if (chosen === 'openrouter') {
+    if (!openrouterKey) {
+      throw Object.assign(
+        new Error(
+          'OpenRouter Voice Clone လုပ်ရန် OpenRouter API Key အရင်ထည့်ပေးပါ (openrouter.ai/keys)။',
+        ),
+        { statusCode: 400 },
+      );
+    }
+    const keyCheck = await fetch('https://openrouter.ai/api/v1/key', {
+      headers: { Authorization: `Bearer ${openrouterKey}` },
+    }).catch(() => null);
+    if (keyCheck && keyCheck.status === 401) {
+      throw Object.assign(
+        new Error('OpenRouter API Key မမှန်ကန်ပါ (HTTP 401) — Key အသစ် ပြန်စစ်ပေးပါ။'),
+        { statusCode: 401 },
+      );
+    }
+    return {
+      provider: 'openrouter',
+      externalVoiceId: 'openrouter_ref',
+      status: 'ready_openrouter_clone',
+    };
+  }
 
   if (chosen === 'fish') {
     if (!fishKey) {

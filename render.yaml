@@ -18,9 +18,11 @@ services:
       - key: VOICE_CLONE_CREDIT_COST
         value: "500"
       - key: DEFAULT_PAID_PROVIDER
-        value: gemini
+        value: openrouter
       - key: ADMIN_SECRET
         generateValue: true
+      - key: OPENROUTER_API_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: FISH_AUDIO_API_KEY

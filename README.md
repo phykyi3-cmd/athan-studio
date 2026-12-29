@@ -5,6 +5,8 @@ Full-stack commercial Myanmar Text-to-Speech (TTS) & Voice Cloning platform feat
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/phykyi3-cmd/athan-studio)
 
 ## Core Features
+- **OpenRouter All-in-One TTS & Voice Cloning (1 Key = 56+ Models)**
+  - Supports `OPENROUTER_API_KEY` on Backend (Pro Cloud) and on-device (Free BYOK) via `POST https://openrouter.ai/api/v1/audio/speech` — unlocking **Google Gemini 3.8 Flash TTS**, **ElevenLabs v4**, and **Fish Audio S3 Pro (`:free` fallback + stateless `input_references` Voice Cloning)**.
 - **Free BYOK + Daily Burmese Neural TTS (Neon Green `#CFFF04`)**
   - Users can plug in their own Gemini / Fish Audio / ElevenLabs API keys (stored strictly on-device in Android Keystore / Web Storage) OR use the server's free daily Burmese Neural TTS quota (1,000 chars/day).
 - **Pro Cloud Fast-Track & Voice Cloning (Neon Orange `#FF5C00`)**
@@ -17,7 +19,7 @@ Full-stack commercial Myanmar Text-to-Speech (TTS) & Voice Cloning platform feat
 
 ## 1-Click 24/7 Cloud Hosting (Web PWA + Backend)
 1. Click **Deploy to Render** above (uses `Dockerfile` + `render.yaml` with FFmpeg + Python `edge-tts` + pre-built Flutter Web PWA).
-2. *(Optional)* In Render Environment Variables, add your own server-side `GEMINI_API_KEY`, `FISH_AUDIO_API_KEY`, or `ELEVENLABS_API_KEY` for Pro Cloud users.
+2. *(Optional)* In Render Environment Variables, add your own server-side **`OPENROUTER_API_KEY`** (recommended — 1 key powers Gemini 3.8, ElevenLabs v4, and Fish Audio S3 Pro + Voice Cloning) or direct `GEMINI_API_KEY`, `FISH_AUDIO_API_KEY`, `ELEVENLABS_API_KEY` for Pro Cloud users.
 3. Share your permanent HTTPS URL (`https://athan-studio.onrender.com`) — works on Android & iPhone with Mic Recording and "Add to Home Screen" PWA install!
 
 ### Alternative: Fly.io (`fly.toml`)

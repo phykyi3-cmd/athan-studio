@@ -203,6 +203,21 @@ test('End-to-end commercial TTS flow: session, top-up redeem, queue, SHA-256 cac
     assert.equal(unpacked.text, 'မင်္ဂလာပါ');
     assert.equal(unpacked.references.length, 1);
     assert.equal(unpacked.references[0].audio.length, 4);
+
+    // 8. OpenRouter voice clone without API key must return HTTP 400 clearly
+    const missingOrForm = new FormData();
+    missingOrForm.append('name', 'OpenRouter No Key Test');
+    missingOrForm.append('provider', 'openrouter');
+    missingOrForm.append('cleanedSampleId', cleaned.cleanedSampleId);
+
+    const orNoKeyRes = await fetch(`${srv.baseUrl}/api/v1/voices/clone`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: missingOrForm,
+    });
+    assert.equal(orNoKeyRes.status, 400);
+    const orNoKeyBody = await orNoKeyRes.json();
+    assert.ok(String(orNoKeyBody.error || '').includes('OpenRouter API Key'));
   } finally {
     await srv.close();
   }

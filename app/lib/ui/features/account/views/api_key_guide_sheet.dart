@@ -53,9 +53,21 @@ class ApiKeyGuideSheet extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             _GuideCard(
+              badge: 'အစုံဆုံး • Key ၁ ခုတည်း (All-in-One)',
+              badgeColor: AppTheme.neonGreen,
+              title: '၁။ OpenRouter API Key (Gemini + ElevenLabs + Fish :free)',
+              steps: const [
+                'အောက်က ခလုတ်ကို နှိပ်ပြီး openrouter.ai မှာ ဝင်ကာ "Create Key" နှိပ်ပါ။',
+                'Key ၁ ခုတည်းနဲ့ Fish Audio (:free) ကို အခမဲ့ စမ်းနိုင်သလို၊ Credit ဖြည့်ရင် Gemini 3.8 နဲ့ ElevenLabs v4 ပါ အကုန်သုံးနိုင်ပါတယ်။',
+              ],
+              actionLabel: 'OpenRouter Keys ဖွင့်မယ်',
+              actionUrl: ApiProviderType.openrouter.apiKeyUrl,
+            ),
+            const SizedBox(height: 12),
+            _GuideCard(
               badge: 'အလွယ်ဆုံး • ဘဏ်ကတ်မလို (FREE)',
               badgeColor: AppTheme.neonGreen,
-              title: '၁။ Google Gemini API Key (အခမဲ့)',
+              title: '၂။ Google Gemini API Key (အခမဲ့)',
               steps: const [
                 'အောက်က ခလုတ်ကို နှိပ်ပြီး Google AI Studio ကို Gmail နဲ့ တန်းဝင်ပါ။',
                 '"Create API Key" ကို နှိပ်ပြီး ပေါ်လာတဲ့ AIza... ကုဒ်ကို Copy ကူးပါ။',

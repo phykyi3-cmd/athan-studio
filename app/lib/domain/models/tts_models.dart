@@ -6,6 +6,12 @@ enum StudioMode {
 }
 
 enum ApiProviderType {
+  openrouter(
+    'openrouter',
+    'OpenRouter (All-in-One)',
+    'Key ၁ ခုတည်းနဲ့ Gemini + ElevenLabs + Fish (:free)',
+    'https://openrouter.ai/keys',
+  ),
   gemini(
     'gemini',
     'Gemini 3.8 TTS',

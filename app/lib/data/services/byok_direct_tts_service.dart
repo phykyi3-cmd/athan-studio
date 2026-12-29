@@ -46,6 +46,13 @@ class ByokDirectTtsService {
     }
 
     switch (provider) {
+      case ApiProviderType.openrouter:
+        return _synthesizeOpenRouter(
+          apiKey: apiKey.trim(),
+          text: cleanText,
+          voiceId: voice.id,
+          mood: mood,
+        );
       case ApiProviderType.gemini:
         return _synthesizeGemini(
           apiKey: apiKey.trim(),
@@ -78,6 +85,16 @@ class ByokDirectTtsService {
     }
 
     switch (provider) {
+      case ApiProviderType.openrouter:
+        final res = await _client.get(
+          Uri.parse('https://openrouter.ai/api/v1/key'),
+          headers: {'Authorization': 'Bearer $key'},
+        );
+        if (res.statusCode == 200) {
+          return 'OpenRouter API Key မှန်ကန်ပြီး Gemini / ElevenLabs / Fish TTS အကုန် သုံးနိုင်ပါပြီ။';
+        }
+        throw Exception('OpenRouter Key စစ်ဆေးမှု မအောင်မြင်ပါ (HTTP ${res.statusCode})');
+
       case ApiProviderType.gemini:
         final res = await _client.get(
           Uri.parse('https://generativelanguage.googleapis.com/v1beta/models'),
@@ -116,6 +133,79 @@ class ByokDirectTtsService {
       case ApiProviderType.demo:
         return 'Demo Preview အဆင်သင့် ဖြစ်ပါပြီ။';
     }
+  }
+
+  Future<ByokSynthesisResult> _synthesizeOpenRouter({
+    required String apiKey,
+    required String text,
+    required String voiceId,
+    required MoodPreset mood,
+  }) async {
+    const geminiVoices = {'Puck', 'Aoede', 'Charon', 'Kore', 'Fenrir'};
+    final candidates = <Map<String, dynamic>>[
+      if (geminiVoices.contains(voiceId))
+        {
+          'model': 'google/gemini-3.8-flash-tts',
+          'voice': voiceId,
+          'instructions': mood.stylePrompt,
+          'response_format': 'wav',
+          'mime': 'audio/wav',
+        },
+      {
+        'model': 'fish-audio/s3-pro',
+        'response_format': 'mp3',
+        'mime': 'audio/mpeg',
+      },
+      {
+        'model': 'fish-audio/s3-pro:free',
+        'response_format': 'mp3',
+        'mime': 'audio/mpeg',
+      },
+      {
+        'model': 'fish-audio/s2.1-pro-free:free',
+        'response_format': 'mp3',
+        'mime': 'audio/mpeg',
+      },
+    ];
+
+    Object? lastError;
+    for (final c in candidates) {
+      final body = <String, dynamic>{
+        'model': c['model'],
+        'input': text,
+        'response_format': c['response_format'],
+      };
+      if (c['voice'] != null) body['voice'] = c['voice'];
+      if (c['instructions'] != null) body['instructions'] = c['instructions'];
+
+      final res = await _client.post(
+        Uri.parse('https://openrouter.ai/api/v1/audio/speech'),
+        headers: {
+          'Authorization': 'Bearer $apiKey',
+          'Content-Type': 'application/json',
+          'X-Title': 'Athan Studio Myanmar TTS',
+        },
+        body: jsonEncode(body),
+      );
+
+      if (res.statusCode == 200) {
+        final estDur = _estimateDurationSec(text);
+        final contentType = (res.headers['content-type'] ?? c['mime'] as String).split(';').first.trim();
+        return ByokSynthesisResult(
+          audioBytes: res.bodyBytes,
+          mimeType: contentType.startsWith('audio/') ? contentType : c['mime'] as String,
+          durationSec: estDur,
+          srtContent: buildBurmeseSrt(text, estDur),
+          provider: ApiProviderType.openrouter,
+        );
+      }
+
+      lastError = Exception('OpenRouter (${c['model']}) HTTP ${res.statusCode}: ${_shortBody(res.body)}');
+      if (res.statusCode == 401) break;
+      if (![400, 402, 403, 404, 429, 500, 502, 503].contains(res.statusCode)) break;
+    }
+
+    throw lastError ?? Exception('OpenRouter TTS မအောင်မြင်ပါ။');
   }
 
   Future<ByokSynthesisResult> _synthesizeGemini({

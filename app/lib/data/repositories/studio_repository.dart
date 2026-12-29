@@ -34,6 +34,7 @@ class StudioRepository extends ChangeNotifier {
   bool get isBackendConnected => _backendToken != null && !_account.isOfflineFallback;
 
   Map<ApiProviderType, bool> _configuredByokKeys = const {
+    ApiProviderType.openrouter: false,
     ApiProviderType.gemini: false,
     ApiProviderType.fish: false,
     ApiProviderType.elevenlabs: false,
@@ -162,10 +163,19 @@ class StudioRepository extends ChangeNotifier {
     void Function(QueueProgress progress)? onQueueUpdate,
   }) async {
     if (mode == StudioMode.freeByok && !voice.isCloned) {
-      final targetProvider = byokProviderOverride ?? voice.provider;
-      final savedKey = targetProvider == ApiProviderType.demo
+      var targetProvider = byokProviderOverride ?? voice.provider;
+      var savedKey = targetProvider == ApiProviderType.demo
           ? null
           : await _keyVault.readByokKey(targetProvider);
+
+      // If no direct provider key is saved, automatically use user's all-in-one OpenRouter BYOK key!
+      if ((savedKey == null || savedKey.isEmpty) && targetProvider != ApiProviderType.demo) {
+        final orKey = await _keyVault.readByokKey(ApiProviderType.openrouter);
+        if (orKey != null && orKey.isNotEmpty) {
+          targetProvider = ApiProviderType.openrouter;
+          savedKey = orKey;
+        }
+      }
 
       // If user has their own BYOK key, call provider DIRECTLY from phone (zero server hop!)
       if (savedKey != null && savedKey.isNotEmpty) {
@@ -256,7 +266,8 @@ class StudioRepository extends ChangeNotifier {
       }
     }
 
-    final optionalByokKey = (voice.provider == ApiProviderType.fish ||
+    final optionalByokKey = (voice.provider == ApiProviderType.openrouter ||
+            voice.provider == ApiProviderType.fish ||
             voice.provider == ApiProviderType.elevenlabs ||
             voice.provider == ApiProviderType.gemini)
         ? await _keyVault.readByokKey(voice.provider)
@@ -316,7 +327,8 @@ class StudioRepository extends ChangeNotifier {
       }
     }
 
-    final optionalByokKey = (provider == ApiProviderType.fish ||
+    final optionalByokKey = (provider == ApiProviderType.openrouter ||
+            provider == ApiProviderType.fish ||
             provider == ApiProviderType.elevenlabs)
         ? await _keyVault.readByokKey(provider)
         : null;
