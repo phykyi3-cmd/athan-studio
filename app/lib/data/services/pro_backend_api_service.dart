@@ -221,6 +221,8 @@ class ProBackendApiService {
     required ApiProviderType provider,
     Uint8List? sampleBytes,
     String? sampleFilename,
+    Uint8List? consentBytes,
+    String? consentFilename,
     String? cleanedSampleId,
     String refText = '',
     bool applyFilter = true,
@@ -247,6 +249,16 @@ class ProBackendApiService {
           'sample',
           sampleBytes,
           filename: sampleFilename ?? 'sample.wav',
+        ),
+      );
+    }
+
+    if (consentBytes != null && consentBytes.isNotEmpty) {
+      req.files.add(
+        http.MultipartFile.fromBytes(
+          'consent',
+          consentBytes,
+          filename: consentFilename ?? 'consent.wav',
         ),
       );
     }
@@ -331,7 +343,14 @@ class ProBackendApiService {
       if (decoded is Map<String, dynamic>) return decoded;
       return {'data': decoded};
     } catch (_) {
-      return {'error': res.body.isEmpty ? 'HTTP ${res.statusCode}' : res.body};
+      final raw = res.body.trim();
+      if (raw.startsWith('<!DOCTYPE') || raw.startsWith('<html') || raw.startsWith('<HTML')) {
+        return {
+          'error':
+              'Server ခဏ Restart ချနေချိန် သို့မဟုတ် ကွန်ရက် ပြတ်တောက်သွားပါသည် (HTTP ${res.statusCode}) — စက္ကန့်အနည်းငယ် စောင့်ပြီး ပြန်နှိပ်ပေးပါ။',
+        };
+      }
+      return {'error': raw.isEmpty ? 'HTTP ${res.statusCode}' : raw};
     }
   }
 }

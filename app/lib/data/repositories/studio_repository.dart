@@ -315,6 +315,8 @@ class StudioRepository extends ChangeNotifier {
     required ApiProviderType provider,
     Uint8List? sampleBytes,
     String? sampleFilename,
+    Uint8List? consentBytes,
+    String? consentFilename,
     String? cleanedSampleId,
     String refText = '',
     bool applyFilter = true,
@@ -327,7 +329,8 @@ class StudioRepository extends ChangeNotifier {
       }
     }
 
-    final optionalByokKey = (provider == ApiProviderType.openrouter ||
+    final optionalByokKey = (provider == ApiProviderType.gemini ||
+            provider == ApiProviderType.openrouter ||
             provider == ApiProviderType.fish ||
             provider == ApiProviderType.elevenlabs)
         ? await _keyVault.readByokKey(provider)
@@ -340,6 +343,8 @@ class StudioRepository extends ChangeNotifier {
       provider: provider,
       sampleBytes: sampleBytes,
       sampleFilename: sampleFilename,
+      consentBytes: consentBytes,
+      consentFilename: consentFilename,
       cleanedSampleId: cleanedSampleId,
       refText: refText,
       applyFilter: applyFilter,

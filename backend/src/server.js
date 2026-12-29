@@ -388,8 +388,17 @@ export function createApp({
     res.json({ voices: store.listClonedVoices(req.user.id) });
   });
 
-  app.post('/api/v1/voices/clone', requireAuth, upload.single('sample'), async (req, res) => {
+  app.post(
+    '/api/v1/voices/clone',
+    requireAuth,
+    upload.fields([
+      { name: 'sample', maxCount: 1 },
+      { name: 'consent', maxCount: 1 },
+    ]),
+    async (req, res) => {
     try {
+      const sampleFile = req.files?.sample?.[0] || req.file || null;
+      const consentFile = req.files?.consent?.[0] || null;
       const name = String(req.body?.name || '').trim();
       const provider = String(req.body?.provider || '').trim().toLowerCase();
       const refText = String(req.body?.refText || '').trim();
@@ -407,7 +416,7 @@ export function createApp({
           : null;
       const hasPreCleaned = Boolean(preCleanedPath && fs.existsSync(preCleanedPath));
 
-      if (!hasPreCleaned && (!req.file || !req.file.buffer?.length)) {
+      if (!hasPreCleaned && (!sampleFile || !sampleFile.buffer?.length)) {
         return res.status(400).json({ error: '၁၀–၃၀ စက္ကန့် အသံနမူနာဖိုင် တင်ပါ သို့မဟုတ် Mic ဖြင့် အသံဖမ်းပေးပါ။' });
       }
 
@@ -437,12 +446,12 @@ export function createApp({
         }
         finalSampleBuffer = fs.readFileSync(destPath);
       } else {
-        const safeBase = path.basename(req.file.originalname || 'sample.wav').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const safeBase = path.basename(sampleFile.originalname || 'sample.wav').replace(/[^a-zA-Z0-9._-]/g, '_');
         const rawFilename = `${voiceId}_raw_${safeBase}`;
         const rawPath = path.join(uploadsDir, rawFilename);
-        fs.writeFileSync(rawPath, req.file.buffer);
+        fs.writeFileSync(rawPath, sampleFile.buffer);
 
-        if (applyFilter) {
+        if (applyFilter || provider === 'gemini') {
           finalSampleFilename = `${voiceId}_clean.wav`;
           const cleanPath = path.join(uploadsDir, finalSampleFilename);
           try {
@@ -455,18 +464,38 @@ export function createApp({
             finalSampleBuffer = fs.readFileSync(cleanPath);
           } catch {
             finalSampleFilename = rawFilename;
-            finalSampleBuffer = req.file.buffer;
+            finalSampleBuffer = sampleFile.buffer;
           }
         } else {
           finalSampleFilename = rawFilename;
-          finalSampleBuffer = req.file.buffer;
+          finalSampleBuffer = sampleFile.buffer;
+        }
+      }
+
+      // Normalize optional Gemini 3.8 Consent Audio to 24kHz mono 16-bit PCM WAV
+      let finalConsentBuffer = null;
+      if (consentFile && consentFile.buffer?.length) {
+        const consentExt = path.extname(consentFile.originalname || '.wav') || '.wav';
+        const consentRawPath = path.join(uploadsDir, `${voiceId}_consent_raw${consentExt}`);
+        const consentWavPath = path.join(uploadsDir, `${voiceId}_consent_clean.wav`);
+        fs.writeFileSync(consentRawPath, consentFile.buffer);
+        try {
+          await cleanVoiceSample({
+            inputPath: consentRawPath,
+            outputWavPath: consentWavPath,
+            strength: 'light',
+            maxSeconds: 15,
+          });
+          finalConsentBuffer = fs.readFileSync(consentWavPath);
+        } catch {
+          finalConsentBuffer = consentFile.buffer;
         }
       }
 
       const finalSamplePath = path.join(uploadsDir, finalSampleFilename);
       // Always auto-transcribe the exact cleaned clip so ref_audio <-> ref_text align syllable-by-syllable!
       const autoRefText =
-        provider === 'demo' ? '' : await transcribeBurmeseReference(finalSamplePath);
+        provider === 'demo' || provider === 'gemini' ? '' : await transcribeBurmeseReference(finalSamplePath);
       const finalRefText = autoRefText || refText;
 
       const transientByokKey = String(req.headers['x-byok-provider-key'] || '').trim();
@@ -475,7 +504,9 @@ export function createApp({
         name,
         sampleBuffer: finalSampleBuffer,
         sampleFilename: finalSampleFilename,
-        mimeType: finalSampleFilename.endsWith('.wav') ? 'audio/wav' : (req.file?.mimetype || 'audio/mpeg'),
+        mimeType: finalSampleFilename.endsWith('.wav') ? 'audio/wav' : (sampleFile?.mimetype || 'audio/mpeg'),
+        consentBuffer: finalConsentBuffer,
+        consentMimeType: 'audio/wav',
         refText: finalRefText,
         transientByokKey,
       });

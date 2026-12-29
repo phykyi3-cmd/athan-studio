@@ -10,7 +10,7 @@ class VoiceCloneViewModel extends ChangeNotifier {
 
   final StudioRepository _repo;
 
-  ApiProviderType _provider = ApiProviderType.openrouter;
+  ApiProviderType _provider = ApiProviderType.gemini;
   ApiProviderType get provider => _provider;
 
   Uint8List? _sampleBytes;
@@ -19,6 +19,13 @@ class VoiceCloneViewModel extends ChangeNotifier {
   String? _sampleFileName;
   String? get sampleFileName => _sampleFileName;
   bool get hasSample => _sampleBytes != null && _sampleBytes!.isNotEmpty;
+
+  Uint8List? _consentBytes;
+  Uint8List? get consentBytes => _consentBytes;
+
+  String? _consentFileName;
+  String? get consentFileName => _consentFileName;
+  bool get hasConsent => _consentBytes != null && _consentBytes!.isNotEmpty;
 
   String _filterStrength = 'studio';
   String get filterStrength => _filterStrength;
@@ -113,6 +120,14 @@ class VoiceCloneViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setConsentFile(Uint8List bytes, String filename) {
+    _consentBytes = bytes;
+    _consentFileName = filename;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+  }
+
   void setError(String message) {
     _errorMessage = message;
     notifyListeners();
@@ -160,6 +175,12 @@ class VoiceCloneViewModel extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+    if (_provider == ApiProviderType.gemini && !hasConsent) {
+      _errorMessage =
+          'Gemini 3.8 Native Burmese Clone အတွက် အောက်က ခွင့်ပြုချက်အသံ (Consent Audio — 5s) ကိုပါ Mic ဖြင့် ဖမ်းပေးပါ။';
+      notifyListeners();
+      return null;
+    }
 
     _isUploading = true;
     _errorMessage = null;
@@ -172,17 +193,22 @@ class VoiceCloneViewModel extends ChangeNotifier {
         provider: _provider,
         sampleBytes: _cleanedPreview == null ? _sampleBytes : null,
         sampleFilename: _sampleFileName ?? 'sample.wav',
+        consentBytes: _provider == ApiProviderType.gemini ? _consentBytes : null,
+        consentFilename: _consentFileName,
         cleanedSampleId: _cleanedPreview?.cleanedSampleId,
         refText: refText.trim(),
         applyFilter: _autoApplyFilter,
         filterStrength: _filterStrength,
       );
-      _successMessage = voice.status == 'ready_fish_inline' ||
-              voice.status == 'ready_openrouter_clone'
-          ? '✓ "${voice.name}" ကို Zero-Shot Voice Clone (Free Tier Compatible) ဖြင့် သိမ်းပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။'
-          : '✓ "${voice.name}" ကို အောင်မြင်စွာ Voice Clone လုပ်ပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။';
+      _successMessage = voice.status == 'ready_gemini_native'
+          ? '✓ "${voice.name}" ကို Gemini 3.8 Native Burmese Voice Clone ဖြင့် သိမ်းပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး မြန်မာလို ပီပီသသ စမ်းနိုင်ပါပြီ။'
+          : (voice.status == 'ready_fish_inline' || voice.status == 'ready_openrouter_clone')
+              ? '✓ "${voice.name}" ကို Zero-Shot Voice Clone (Free Tier Compatible) ဖြင့် သိမ်းပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။'
+              : '✓ "${voice.name}" ကို အောင်မြင်စွာ Voice Clone လုပ်ပြီးပါပြီ! အောက်က "သုံးမယ်" ကို နှိပ်ပြီး စမ်းနိုင်ပါပြီ။';
       _sampleBytes = null;
       _sampleFileName = null;
+      _consentBytes = null;
+      _consentFileName = null;
       _cleanedPreview = null;
       return voice;
     } catch (e) {

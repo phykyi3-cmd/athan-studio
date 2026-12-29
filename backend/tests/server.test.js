@@ -204,20 +204,44 @@ test('End-to-end commercial TTS flow: session, top-up redeem, queue, SHA-256 cac
     assert.equal(unpacked.references.length, 1);
     assert.equal(unpacked.references[0].audio.length, 4);
 
-    // 8. OpenRouter voice clone without API key must return HTTP 400 clearly
+    // 8. OpenRouter voice clone: succeeds (201) if server OPENROUTER_API_KEY is configured, else 400
     const missingOrForm = new FormData();
-    missingOrForm.append('name', 'OpenRouter No Key Test');
+    missingOrForm.append('name', 'OpenRouter Key Check Test');
     missingOrForm.append('provider', 'openrouter');
     missingOrForm.append('cleanedSampleId', cleaned.cleanedSampleId);
 
-    const orNoKeyRes = await fetch(`${srv.baseUrl}/api/v1/voices/clone`, {
+    const orRes = await fetch(`${srv.baseUrl}/api/v1/voices/clone`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: missingOrForm,
     });
-    assert.equal(orNoKeyRes.status, 400);
-    const orNoKeyBody = await orNoKeyRes.json();
-    assert.ok(String(orNoKeyBody.error || '').includes('OpenRouter API Key'));
+    if (process.env.OPENROUTER_API_KEY) {
+      assert.equal(orRes.status, 201);
+      const orBody = await orRes.json();
+      assert.equal(orBody.voice.provider, 'openrouter');
+    } else {
+      assert.equal(orRes.status, 400);
+      const orBody = await orRes.json();
+      assert.ok(String(orBody.error || '').includes('OpenRouter API Key'));
+    }
+
+    // 9. Gemini 3.8 native Burmese voice clone without key/consent must return HTTP 400 clearly
+    const missingGeminiForm = new FormData();
+    missingGeminiForm.append('name', 'Gemini Check Test');
+    missingGeminiForm.append('provider', 'gemini');
+    missingGeminiForm.append('cleanedSampleId', cleaned.cleanedSampleId);
+
+    const gemNoKeyRes = await fetch(`${srv.baseUrl}/api/v1/voices/clone`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: missingGeminiForm,
+    });
+    assert.equal(gemNoKeyRes.status, 400);
+    const gemNoKeyBody = await gemNoKeyRes.json();
+    assert.ok(
+      String(gemNoKeyBody.error || '').includes('Gemini API Key') ||
+        String(gemNoKeyBody.error || '').includes('Consent Audio'),
+    );
   } finally {
     await srv.close();
   }

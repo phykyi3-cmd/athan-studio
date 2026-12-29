@@ -33,6 +33,8 @@ class VoiceCloneView extends StatefulWidget {
 class _VoiceCloneViewState extends State<VoiceCloneView> {
   static const _guidedSampleScript =
       'မင်္ဂလာပါ ခင်ဗျာ။ ဒါက ကျွန်တော့်ရဲ့ ကိုယ်ပိုင်အသံ နမူနာ ဖြစ်ပါတယ်။ ဒီနေ့တော့ အသံ စတူဒီယို မှာ စမ်းသပ်နေပါတယ်။';
+  static const _geminiConsentScript =
+      'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.';
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _refTextController = TextEditingController(
@@ -45,6 +47,7 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
   final AudioPlayer _previewPlayer = AudioPlayer();
 
   bool _isRecording = false;
+  String _recordingTarget = 'sample';
   int _recordSeconds = 0;
   String _activeRecordExt = 'wav';
   Timer? _recordTimer;
@@ -106,11 +109,12 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
     );
   }
 
-  Future<void> _toggleRecording() async {
+  Future<void> _toggleRecording({String target = 'sample'}) async {
     if (_isRecording) {
       await _stopRecording();
       return;
     }
+    _recordingTarget = target;
 
     // Browsers block navigator.mediaDevices on plain http:// LAN IPs (only https:// or localhost allowed)
     if (_isWebInsecureHttp) {
@@ -217,17 +221,25 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
       }
 
       final secs = _recordSeconds > 0 ? _recordSeconds : 1;
-      widget.viewModel.setSampleFile(
-        bytes,
-        'mic_recording_${secs}s.$_activeRecordExt',
-      );
-      _showNotice('✓ Mic အသံဖမ်းပြီးပါပြီ (${secs}s) — အသံရှင်းပြီး Voice Clone လုပ်နိုင်ပါပြီ!');
+      if (_recordingTarget == 'consent') {
+        widget.viewModel.setConsentFile(
+          bytes,
+          'consent_${secs}s.$_activeRecordExt',
+        );
+        _showNotice('✓ Consent ခွင့်ပြုချက်အသံ ဖမ်းပြီးပါပြီ (${secs}s)!');
+      } else {
+        widget.viewModel.setSampleFile(
+          bytes,
+          'mic_recording_${secs}s.$_activeRecordExt',
+        );
+        _showNotice('✓ Mic အသံဖမ်းပြီးပါပြီ (${secs}s) — အသံရှင်းပြီး Voice Clone လုပ်နိုင်ပါပြီ!');
+      }
     } catch (e) {
       _showNotice('အသံဖိုင် သိမ်းရာတွင် အမှားဖြစ်ပွားပါသည်: $e', isError: true);
     }
   }
 
-  Future<void> _pickAudioSample() async {
+  Future<void> _pickAudioSample({bool isConsent = false}) async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['mp3', 'wav', 'm4a', 'ogg', 'webm'],
@@ -242,7 +254,11 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
       );
       return;
     }
-    widget.viewModel.setSampleFile(bytes, file.name);
+    if (isConsent) {
+      widget.viewModel.setConsentFile(bytes, file.name);
+    } else {
+      widget.viewModel.setSampleFile(bytes, file.name);
+    }
   }
 
   Future<void> _togglePreviewRaw() async {
@@ -429,6 +445,18 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                         children: [
                           Expanded(
                             child: _EngineTile(
+                              title: 'Gemini 3.8 ✨',
+                              subtitle: 'မြန်မာ ၁၀၀% ပီသ (Best)',
+                              selected: vm.provider == ApiProviderType.gemini,
+                              onTap: () {
+                                setState(() => _showInlineKeyEditor = false);
+                                vm.setProvider(ApiProviderType.gemini);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _EngineTile(
                               title: 'OpenRouter',
                               subtitle: vm.hasProviderKey(ApiProviderType.openrouter)
                                   ? '✓ Key ချိတ်ပြီး'
@@ -440,13 +468,17 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 8),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
                           Expanded(
                             child: _EngineTile(
                               title: 'Fish Audio',
                               subtitle: vm.hasProviderKey(ApiProviderType.fish)
                                   ? '✓ Key ချိတ်ပြီး'
-                                  : 'API Key လို',
+                                  : 'Zero-Shot Clone',
                               selected: vm.provider == ApiProviderType.fish,
                               onTap: () {
                                 setState(() => _showInlineKeyEditor = false);
@@ -460,7 +492,7 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                               title: 'ElevenLabs',
                               subtitle: vm.hasProviderKey(ApiProviderType.elevenlabs)
                                   ? '✓ Key ချိတ်ပြီး'
-                                  : 'API Key လို',
+                                  : 'Ultra-HD Pro',
                               selected: vm.provider == ApiProviderType.elevenlabs,
                               onTap: () {
                                 setState(() => _showInlineKeyEditor = false);
@@ -471,7 +503,8 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                         ],
                       ),
 
-                      if (vm.provider == ApiProviderType.openrouter ||
+                      if (vm.provider == ApiProviderType.gemini ||
+                          vm.provider == ApiProviderType.openrouter ||
                           vm.provider == ApiProviderType.fish ||
                           vm.provider == ApiProviderType.elevenlabs) ...[
                         const SizedBox(height: 12),
@@ -566,20 +599,28 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
                                   backgroundColor:
-                                      _isRecording ? AppTheme.dangerRed : AppTheme.neonOrange,
+                                      (_isRecording && _recordingTarget == 'sample')
+                                          ? AppTheme.dangerRed
+                                          : AppTheme.neonOrange,
                                   foregroundColor:
-                                      _isRecording ? Colors.white : AppTheme.bgDark,
+                                      (_isRecording && _recordingTarget == 'sample')
+                                          ? Colors.white
+                                          : AppTheme.bgDark,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(13),
                                   ),
                                 ),
-                                onPressed: _toggleRecording,
+                                onPressed: (_isRecording && _recordingTarget != 'sample')
+                                    ? null
+                                    : () => _toggleRecording(target: 'sample'),
                                 icon: Icon(
-                                  _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
+                                  (_isRecording && _recordingTarget == 'sample')
+                                      ? Icons.stop_rounded
+                                      : Icons.mic_rounded,
                                   size: 20,
                                 ),
                                 label: Text(
-                                  _isRecording
+                                  (_isRecording && _recordingTarget == 'sample')
                                       ? 'ရပ်မယ် (00:${_recordSeconds.toString().padLeft(2, '0')})'
                                       : 'Mic ဖြင့် အသံဖမ်းမယ်',
                                   style: const TextStyle(
@@ -686,6 +727,143 @@ class _VoiceCloneViewState extends State<VoiceCloneView> {
                                   style: const TextStyle(fontSize: 11.5),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (vm.provider == ApiProviderType.gemini) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.neonOrangeSoft.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: vm.hasConsent
+                                  ? AppTheme.neonGreen
+                                  : AppTheme.neonOrange.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    vm.hasConsent
+                                        ? Icons.verified_rounded
+                                        : Icons.record_voice_over_rounded,
+                                    color: vm.hasConsent
+                                        ? AppTheme.neonGreen
+                                        : AppTheme.neonOrange,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                    child: Text(
+                                      'Gemini 3.8 ခွင့်ပြုချက်အသံ (Consent Audio — 5s)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Google ၏ အသံပိုင်ရှင် စစ်ဆေးမှုအတွက် အောက်ပါ စာကြောင်းကို ၅ စက္ကန့် ဖတ်ပြီး ဖမ်းပေးပါ —',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppTheme.textSecondary,
+                                  height: 1.35,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surfaceCard,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppTheme.borderSubtle),
+                                ),
+                                child: const SelectableText(
+                                  '"$_geminiConsentScript"',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.neonGreen,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 9),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SizedBox(
+                                      height: 42,
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              (_isRecording && _recordingTarget == 'consent')
+                                                  ? AppTheme.dangerRed
+                                                  : AppTheme.neonOrange,
+                                          foregroundColor:
+                                              (_isRecording && _recordingTarget == 'consent')
+                                                  ? Colors.white
+                                                  : AppTheme.bgDark,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(11),
+                                          ),
+                                        ),
+                                        onPressed: (_isRecording && _recordingTarget != 'consent')
+                                            ? null
+                                            : () => _toggleRecording(target: 'consent'),
+                                        icon: Icon(
+                                          (_isRecording && _recordingTarget == 'consent')
+                                              ? Icons.stop_rounded
+                                              : Icons.mic_rounded,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          (_isRecording && _recordingTarget == 'consent')
+                                              ? 'ရပ်မယ် (00:${_recordSeconds.toString().padLeft(2, '0')})'
+                                              : (vm.hasConsent
+                                                  ? '✓ Consent ပြန်ဖမ်းမယ်'
+                                                  : 'Consent Mic ဖမ်းမယ်'),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  SizedBox(
+                                    height: 42,
+                                    child: OutlinedButton.icon(
+                                      onPressed: _isRecording
+                                          ? null
+                                          : () => _pickAudioSample(isConsent: true),
+                                      icon: const Icon(Icons.upload_file_rounded, size: 17),
+                                      label: const Text('ဖိုင်', style: TextStyle(fontSize: 12)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (vm.hasConsent) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  '✓ သိမ်းပြီး: ${vm.consentFileName}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.neonGreen,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -1170,11 +1348,13 @@ class _InlineProviderKeyBox extends StatelessWidget {
           if (showEditor) ...[
             const SizedBox(height: 6),
             Text(
-              provider == ApiProviderType.openrouter
-                  ? 'Backend Server မှာ OPENROUTER_API_KEY ထည့်ထားပြီးရင် Key ထပ်ထည့်စရာမလိုဘဲ Pro Credits နဲ့ တန်းသုံးနိုင်ပါတယ် (ကိုယ်ပိုင် Key သုံးချင်ရင်တော့ "Key သွားယူ ↗" မှ ယူထည့်နိုင်ပါတယ်)။'
-                  : provider == ApiProviderType.fish
-                      ? 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး Fish Audio API Key ကူးထည့်ပါ — ငွေမဖြည့်ရသေးရင်လည်း Free Tier (s3-pro-free) နဲ့ စမ်းသုံးနိုင်ပါတယ်။'
-                      : 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး ElevenLabs API Key ကို ကူးထည့်သိမ်းဆည်းပါ။',
+              provider == ApiProviderType.gemini
+                  ? 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး Gemini API Key ထည့်ပါ — မြန်မာလေယူလေသိမ်း ၁၀၀% ပီသတဲ့ Google Native Voice Clone ရပါမယ်။'
+                  : provider == ApiProviderType.openrouter
+                      ? 'Backend Server မှာ OPENROUTER_API_KEY ထည့်ထားပြီးရင် Key ထပ်ထည့်စရာမလိုဘဲ Pro Credits နဲ့ တန်းသုံးနိုင်ပါတယ် (ကိုယ်ပိုင် Key သုံးချင်ရင်တော့ "Key သွားယူ ↗" မှ ယူထည့်နိုင်ပါတယ်)။'
+                      : provider == ApiProviderType.fish
+                          ? 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး Fish Audio API Key ကူးထည့်ပါ — ငွေမဖြည့်ရသေးရင်လည်း Free Tier (s3-pro-free) နဲ့ စမ်းသုံးနိုင်ပါတယ်။'
+                          : 'အပေါ်က "Key သွားယူ ↗" ကိုနှိပ်ပြီး ElevenLabs API Key ကို ကူးထည့်သိမ်းဆည်းပါ။',
               style: const TextStyle(
                 fontSize: 11,
                 color: AppTheme.textSecondary,

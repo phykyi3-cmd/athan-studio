@@ -72,11 +72,10 @@ export async function transcribeBurmeseReference(audioPath) {
                 parts: [
                   {
                     text:
-                      'Transcribe the exact spoken Myanmar audio word-for-word into pure Myanmar Unicode script ONLY. ' +
-                      'Spell standard Burmese words accurately (e.g., အသံကို, ကြားရလား, စမ်းသပ်နေတာ). ' +
-                      'Do NOT use any English/Latin letters; write any spoken English words phonetically in Myanmar script ' +
-                      '(e.g., "okay" -> "အိုကေ", "hello" -> "ဟယ်လို", "voice clone" -> "ဗွိုက်စ် ကလုန်း"). ' +
-                      'Output ONLY the single-line Myanmar transcript with no quotes or explanation.',
+                      'Transcribe ONLY the complete, clearly spoken Myanmar words in this audio into standard Myanmar Unicode script with natural spaces between phrases. ' +
+                      'Spell common Burmese words accurately (e.g., မင်္ဂလာပါ ခင်ဗျာ၊ ကျွန်တော့်ရဲ့ ကိုယ်ပိုင် အသံနမူနာ ဖြစ်ပါတယ်။ အသံ စတူဒီယိုမှာ စမ်းသပ်နေပါတယ်။). ' +
+                      'STRICT RULE: Output ZERO English/Latin letters; write any spoken English word phonetically in Myanmar script (e.g. "studio" -> "စတူဒီယို"). ' +
+                      'Drop any half-cut syllable at the very end. Output ONLY the clean Myanmar transcript with no quotes or explanation.',
                   },
                   {
                     inline_data: {

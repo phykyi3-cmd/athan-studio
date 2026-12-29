@@ -588,6 +588,21 @@ export async function synthesizeDemoAudio({ text }) {
   }
 }
 
+/**
+ * Normalizes Burmese text for multilingual cloud models (e.g., Fish Audio S3 on OpenRouter)
+ * so literary spellings and unspaced runs are pronounced much closer to natural spoken Yangon Burmese.
+ */
+export function normalizeBurmeseForCloudTts(text) {
+  return String(text || '')
+    .replace(/ကျွန်တော့်/g, 'ကျနော့်')
+    .replace(/ကျွန်တော်/g, 'ကျနော်')
+    .replace(/ကျွန်မ/g, 'ကျမ')
+    .replace(/။/g, '။ ')
+    .replace(/၊/g, '၊ ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export async function synthesizeWithOpenRouter({
   apiKey,
   text,
@@ -602,6 +617,12 @@ export async function synthesizeWithOpenRouter({
   const elevenVoices = new Set(['george', 'sarah', 'adam', 'alice', 'bella', 'bill', 'brian', 'charlie', 'lily', 'roger']);
 
   const useCloneRef = Boolean(clonedVoiceMeta?.samplePath && fs.existsSync(clonedVoiceMeta.samplePath));
+  const cleanRefText = normalizeBurmeseForCloudTts(clonedVoiceMeta?.refText || '');
+  const burmeseCloneInstructions =
+    'Speak strictly in authentic native Myanmar (Burmese) language with natural Yangon pronunciation, ' +
+    'accurate Burmese tones, soft palatalized consonants, and clear syllable pacing. ' +
+    `Style: ${styleInfo.promptStyle}. Avoid rolling R sounds or foreign accents.`;
+
   const inputReferences = useCloneRef
     ? [
         {
@@ -611,24 +632,48 @@ export async function synthesizeWithOpenRouter({
             format: 'wav',
           },
         },
-        ...(clonedVoiceMeta.refText && String(clonedVoiceMeta.refText).trim()
-          ? [{ type: 'text', text: String(clonedVoiceMeta.refText).trim() }]
-          : []),
+        ...(cleanRefText ? [{ type: 'text', text: cleanRefText }] : []),
       ]
     : null;
 
   let candidates;
   if (useCloneRef) {
     candidates = [
-      { model: 'fish-audio/s3-pro', format: 'mp3', mime: 'audio/mpeg' },
-      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
-      { model: 'fish-audio/s2.1-pro-free:free', format: 'mp3', mime: 'audio/mpeg' },
+      {
+        model: 'fish-audio/s3-pro',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        speed: 0.92,
+        instructions: burmeseCloneInstructions,
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
+      {
+        model: 'fish-audio/s3-pro:free',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        speed: 0.92,
+        instructions: burmeseCloneInstructions,
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
+      {
+        model: 'fish-audio/s2.1-pro-free:free',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
     ];
   } else if (targetSubModel === 'elevenlabs') {
     const elVoice = elevenVoices.has(String(voiceId).toLowerCase()) ? String(voiceId).toLowerCase() : 'sarah';
     candidates = [
       { model: 'elevenlabs/eleven-v4', voice: elVoice, format: 'mp3', mime: 'audio/mpeg' },
-      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
+      {
+        model: 'fish-audio/s3-pro:free',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        speed: 0.92,
+        instructions: burmeseCloneInstructions,
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
     ];
   } else if (targetSubModel === 'gemini' || geminiVoices.has(voiceId)) {
     const gVoice = geminiVoices.has(voiceId) ? voiceId : 'Puck';
@@ -647,13 +692,39 @@ export async function synthesizeWithOpenRouter({
         format: 'wav',
         mime: 'audio/wav',
       },
-      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
+      {
+        model: 'fish-audio/s3-pro:free',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        speed: 0.92,
+        instructions: burmeseCloneInstructions,
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
     ];
   } else {
     candidates = [
-      { model: 'fish-audio/s3-pro', format: 'mp3', mime: 'audio/mpeg' },
-      { model: 'fish-audio/s3-pro:free', format: 'mp3', mime: 'audio/mpeg' },
-      { model: 'fish-audio/s2.1-pro-free:free', format: 'mp3', mime: 'audio/mpeg' },
+      {
+        model: 'fish-audio/s3-pro',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        speed: 0.92,
+        instructions: burmeseCloneInstructions,
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
+      {
+        model: 'fish-audio/s3-pro:free',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        speed: 0.92,
+        instructions: burmeseCloneInstructions,
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
+      {
+        model: 'fish-audio/s2.1-pro-free:free',
+        format: 'mp3',
+        mime: 'audio/mpeg',
+        spokenInput: normalizeBurmeseForCloudTts(text),
+      },
     ];
   }
 
@@ -661,10 +732,11 @@ export async function synthesizeWithOpenRouter({
   for (const c of candidates) {
     const payload = {
       model: c.model,
-      input: text,
+      input: c.spokenInput || text,
       response_format: c.format,
     };
     if (c.voice) payload.voice = c.voice;
+    if (c.speed) payload.speed = c.speed;
     if (c.instructions) payload.instructions = c.instructions;
     if (inputReferences) payload.input_references = inputReferences;
 
@@ -724,8 +796,17 @@ export async function routePaidSynthesis({
   const elevenKey = config.keys.elevenlabs || (requested === 'elevenlabs' ? transientByokKey : '');
   const geminiKey = config.keys.gemini || (requested === 'gemini' ? transientByokKey : '');
 
-  // 1. Cloned Voice synthesis path (OpenRouter -> Fish Audio -> ElevenLabs -> Local M4 F5-Myanmar-TTS -> Edge Burmese)
+  // 1. Cloned Voice synthesis path (Gemini 3.8 Native -> OpenRouter -> Fish Audio -> ElevenLabs -> Local M4 F5 -> Edge Burmese)
   if (clonedVoiceMeta) {
+    if (requested === 'gemini') {
+      if (!geminiKey) {
+        throw Object.assign(
+          new Error('ဒီ Gemini 3.8 Voice Clone ကို သုံးရန် Gemini API Key ထည့်ပေးဖို့ လိုအပ်ပါသည်။'),
+          { statusCode: 400 },
+        );
+      }
+      return synthesizeWithGemini({ apiKey: geminiKey, text, voiceId, mood });
+    }
     if (requested === 'openrouter') {
       if (!openrouterKey) {
         throw Object.assign(
@@ -820,22 +901,90 @@ export async function createClonedVoiceOnProvider({
   sampleBuffer,
   sampleFilename,
   mimeType = 'audio/wav',
+  consentBuffer = null,
+  consentMimeType = 'audio/wav',
   refText = '',
   transientByokKey = '',
 }) {
   const chosen = (
     provider ||
-    (config.keys.openrouter
-      ? 'openrouter'
-      : config.keys.fish
-        ? 'fish'
-        : config.keys.elevenlabs
-          ? 'elevenlabs'
-          : 'local-f5')
+    (config.keys.gemini
+      ? 'gemini'
+      : config.keys.openrouter
+        ? 'openrouter'
+        : config.keys.fish
+          ? 'fish'
+          : config.keys.elevenlabs
+            ? 'elevenlabs'
+            : 'local-f5')
   ).toLowerCase();
+  const geminiKey = config.keys.gemini || (chosen === 'gemini' ? transientByokKey : '');
   const openrouterKey = config.keys.openrouter || (chosen === 'openrouter' ? transientByokKey : '');
   const fishKey = config.keys.fish || (chosen === 'fish' ? transientByokKey : '');
   const elevenKey = config.keys.elevenlabs || (chosen === 'elevenlabs' ? transientByokKey : '');
+
+  if (chosen === 'gemini') {
+    if (!geminiKey) {
+      throw Object.assign(
+        new Error(
+          'Gemini 3.8 Native Burmese Voice Clone လုပ်ရန် Gemini API Key အရင်ထည့်ပေးပါ (aistudio.google.com/apikey)။',
+        ),
+        { statusCode: 400 },
+      );
+    }
+    if (!consentBuffer || !consentBuffer.length) {
+      throw Object.assign(
+        new Error(
+          'Gemini 3.8 Voice Clone အတွက် ခွင့်ပြုချက်အသံ (Consent Audio — 5s) ကိုပါ Mic ဖြင့် ဖမ်းပေးပါ။',
+        ),
+        { statusCode: 400 },
+      );
+    }
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/voices', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': geminiKey,
+      },
+      body: JSON.stringify({
+        store: true,
+        voice: {
+          model: 'gemini-3.8-flash-tts',
+          type: 'replicated',
+          display_name: name,
+          replicated: {
+            source_audio: {
+              mime_type: mimeType || 'audio/wav',
+              data: Buffer.from(sampleBuffer).toString('base64'),
+            },
+            consent_audio: {
+              mime_type: consentMimeType || 'audio/wav',
+              data: Buffer.from(consentBuffer).toString('base64'),
+            },
+          },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error('[Gemini /v1beta/voices]', { status: res.status, detail: errText.slice(0, 260) });
+      const hint =
+        res.status === 401 || res.status === 403
+          ? 'Gemini API Key မမှန်ကန်ပါ သို့မဟုတ် Voice Replication ခွင့်ပြုချက် မရသေးပါ။'
+          : `Gemini 3.8 Voice Clone HTTP ${res.status}: ${errText.slice(0, 220)}`;
+      throw Object.assign(new Error(hint), { statusCode: res.status === 400 ? 400 : 502 });
+    }
+    const data = await res.json();
+    const externalId = data.id || data.voice?.id || data.key || data.voice?.key;
+    if (!externalId) {
+      throw Object.assign(new Error('Gemini 3.8 မှ Replicated Voice ID ပြန်မရပါ။'), { statusCode: 502 });
+    }
+    return {
+      provider: 'gemini',
+      externalVoiceId: externalId,
+      status: 'ready_gemini_native',
+    };
+  }
 
   if (chosen === 'openrouter') {
     if (!openrouterKey) {
