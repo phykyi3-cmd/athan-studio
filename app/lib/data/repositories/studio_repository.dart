@@ -164,12 +164,16 @@ class StudioRepository extends ChangeNotifier {
   }) async {
     if (mode == StudioMode.freeByok && !voice.isCloned) {
       var targetProvider = byokProviderOverride ?? voice.provider;
-      var savedKey = targetProvider == ApiProviderType.demo
+      // Nara AI (YeeNyunn/nara-mini-v1) runs directly on our backend at $0 API cost — no user key needed!
+      var savedKey = (targetProvider == ApiProviderType.demo ||
+              targetProvider == ApiProviderType.nara)
           ? null
           : await _keyVault.readByokKey(targetProvider);
 
       // If no direct provider key is saved, automatically use user's all-in-one OpenRouter BYOK key!
-      if ((savedKey == null || savedKey.isEmpty) && targetProvider != ApiProviderType.demo) {
+      if ((savedKey == null || savedKey.isEmpty) &&
+          targetProvider != ApiProviderType.demo &&
+          targetProvider != ApiProviderType.nara) {
         final orKey = await _keyVault.readByokKey(ApiProviderType.openrouter);
         if (orKey != null && orKey.isNotEmpty) {
           targetProvider = ApiProviderType.openrouter;

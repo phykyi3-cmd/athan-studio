@@ -432,10 +432,11 @@ class _AccountViewState extends State<AccountView> {
                 onLongPress: _openDevServerDialog,
                 child: Center(
                   child: Text(
-                    'Athan Studio • v1.0',
+                    'Athan Studio • v1.0 • Nara Mini v1 (naraaudio.app • Apache 2.0)',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.6),
+                      fontSize: 11,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.65),
                     ),
                   ),
                 ),

@@ -72,6 +72,7 @@ class ByokDirectTtsService {
           text: cleanText,
           voiceId: voice.id,
         );
+      case ApiProviderType.nara:
       case ApiProviderType.localF5:
       case ApiProviderType.demo:
         return _generateDemoPreview(cleanText);
@@ -129,6 +130,7 @@ class ByokDirectTtsService {
         }
         throw Exception('ElevenLabs Key စစ်ဆေးမှု မအောင်မြင်ပါ (HTTP ${res.statusCode})');
 
+      case ApiProviderType.nara:
       case ApiProviderType.localF5:
       case ApiProviderType.demo:
         return 'Demo Preview အဆင်သင့် ဖြစ်ပါပြီ။';

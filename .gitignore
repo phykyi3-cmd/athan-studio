@@ -6,8 +6,9 @@
 *.keystore
 key.properties
 
-# Runtime backend user data, audio cache & uploads (NEVER commit user recordings!)
+# Runtime backend user data, audio cache, downloaded models & uploads (NEVER commit!)
 backend/storage/
+backend/models/
 backend/node_modules/
 
 # Flutter & Dart build artifacts (we ship production Web PWA via backend/public-web/)

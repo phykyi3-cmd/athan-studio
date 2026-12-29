@@ -334,7 +334,7 @@ export async function synthesizeWithElevenLabs({ apiKey, text, voiceId = '21m00T
 function resolveVenvPython(envVar, venvName) {
   const candidates = [
     process.env[envVar],
-    venvName === '.venv-tts' ? '/opt/venv-tts/bin/python' : null,
+    venvName === '.venv-tts' || venvName === '.venv-nara' ? '/opt/venv-tts/bin/python' : null,
     path.resolve(config.rootDir, `../../${venvName}/bin/python`),
     path.resolve(config.rootDir, `../${venvName}/bin/python`),
   ].filter(Boolean);
@@ -466,6 +466,146 @@ class WarmF5CloneWorker {
 }
 
 export const f5Worker = new WarmF5CloneWorker();
+
+/**
+ * Persistent Warm Nara Mini v1 ONNX Worker (Apache 2.0 • https://naraaudio.app).
+ * Ultra-fast CPU Burmese + English neural TTS with 4 native voices:
+ * shoon, thazin, ko-banyar, htet-myat ($0 API cost, commercial-safe!).
+ */
+const NARA_VOICES = new Set(['shoon', 'thazin', 'ko-banyar', 'htet-myat']);
+
+class WarmNaraWorker {
+  constructor() {
+    this.proc = null;
+    this.readyPromise = null;
+    this.pending = new Map();
+  }
+
+  _resolvePython() {
+    return resolveVenvPython('NARA_TTS_PYTHON', '.venv-nara');
+  }
+
+  isAvailable() {
+    const pyBin = this._resolvePython();
+    const hasModel = fs.existsSync(path.join(config.naraModelDir, 'onnx', 'shoon', 'encoder.onnx'));
+    return Boolean(pyBin && hasModel);
+  }
+
+  _ensureStarted() {
+    if (this.proc && !this.proc.killed && this.readyPromise) {
+      return this.readyPromise;
+    }
+
+    const pyBin = this._resolvePython();
+    if (!pyBin || !this.isAvailable()) {
+      return Promise.reject(new Error('Nara Mini v1 ONNX models are not installed on this server'));
+    }
+
+    const workerScript = path.join(config.rootDir, 'src', 'nara_worker.py');
+    this.proc = spawn(pyBin, [workerScript], {
+      env: {
+        ...process.env,
+        FFMPEG_PATH: config.ffmpegPath,
+        NARA_MODEL_DIR: config.naraModelDir,
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    const rl = readline.createInterface({ input: this.proc.stdout });
+    this.readyPromise = new Promise((resolve, reject) => {
+      const startupTimer = setTimeout(() => {
+        reject(new Error('Nara Mini v1 worker startup timed out'));
+      }, 30000);
+
+      rl.on('line', (line) => {
+        let msg;
+        try {
+          msg = JSON.parse(line);
+        } catch {
+          return;
+        }
+        if (msg.ready) {
+          clearTimeout(startupTimer);
+          resolve(msg);
+          return;
+        }
+        const entry = this.pending.get(msg.id);
+        if (!entry) return;
+        this.pending.delete(msg.id);
+        if (msg.ok) {
+          entry.resolve(msg);
+        } else {
+          entry.reject(new Error(msg.error || 'Nara Mini v1 synthesis failed'));
+        }
+      });
+
+      this.proc.on('exit', () => {
+        clearTimeout(startupTimer);
+        this.proc = null;
+        this.readyPromise = null;
+        for (const [, entry] of this.pending.entries()) {
+          entry.reject(new Error('Nara worker exited unexpectedly'));
+        }
+        this.pending.clear();
+      });
+    });
+
+    return this.readyPromise;
+  }
+
+  async synthesize({ text, voiceId = 'shoon', mood = 'STORY' }) {
+    await this._ensureStarted();
+    const id = crypto.randomBytes(6).toString('hex');
+    const outPath = path.join(os.tmpdir(), `athan_nara_out_${id}.mp3`);
+    const styleInfo = MOOD_STYLES[mood] || MOOD_STYLES.STORY;
+    const voice = NARA_VOICES.has(String(voiceId || '').toLowerCase())
+      ? String(voiceId).toLowerCase()
+      : 'shoon';
+
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.pending.delete(id);
+          reject(new Error('Nara AI အသံထုတ်ချိန် ကျော်လွန်သွားပါသည်။'));
+        }, 60000);
+
+        this.pending.set(id, {
+          resolve: (res) => {
+            clearTimeout(timer);
+            resolve(res);
+          },
+          reject: (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        });
+
+        this.proc.stdin.write(
+          `${JSON.stringify({ id, text, voice, speed: styleInfo.speedHint || 1.0, outPath })}\n`,
+        );
+      });
+
+      const audioBuffer = fs.readFileSync(outPath);
+      return {
+        audioBuffer,
+        ext: 'mp3',
+        mimeType: 'audio/mpeg',
+        provider: 'nara',
+        modelUsed: `Nara Mini v1 (${voice})`,
+      };
+    } finally {
+      if (fs.existsSync(outPath)) {
+        try {
+          fs.unlinkSync(outPath);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+}
+
+export const naraWorker = new WarmNaraWorker();
 
 /**
  * Free Real Burmese Neural TTS via Microsoft Edge-TTS with distinct per-voice character
@@ -855,6 +995,9 @@ export async function routePaidSynthesis({
   }
 
   // 2. Preset Voice synthesis path
+  if ((requested === 'nara' || NARA_VOICES.has(String(voiceId || '').toLowerCase())) && naraWorker.isAvailable()) {
+    return naraWorker.synthesize({ text, voiceId, mood });
+  }
   if (requested === 'openrouter' && openrouterKey) {
     return synthesizeWithOpenRouter({ apiKey: openrouterKey, text, voiceId, mood });
   }
@@ -968,11 +1111,14 @@ export async function createClonedVoiceOnProvider({
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       console.error('[Gemini /v1beta/voices]', { status: res.status, detail: errText.slice(0, 260) });
-      const hint =
-        res.status === 401 || res.status === 403
+      const needsPaidTier = /Paid Quota Tier|Free Quota Tier|billing/i.test(errText);
+      const hint = needsPaidTier
+        ? 'Gemini 3.8 Voice Clone သုံးရန် Google AI Studio မှာ Paid Tier 1 (Billing ချိတ်ရန်) လိုအပ်ပါသည် — လက်ရှိ Key က Free Tier ဖြစ်နေပါတယ် (https://aistudio.google.com/rate-limit)။'
+        : res.status === 401 || res.status === 403
           ? 'Gemini API Key မမှန်ကန်ပါ သို့မဟုတ် Voice Replication ခွင့်ပြုချက် မရသေးပါ။'
           : `Gemini 3.8 Voice Clone HTTP ${res.status}: ${errText.slice(0, 220)}`;
-      throw Object.assign(new Error(hint), { statusCode: res.status === 400 ? 400 : 502 });
+      const mappedStatus = [400, 401, 402, 403, 429].includes(res.status) ? res.status : 400;
+      throw Object.assign(new Error(hint), { statusCode: mappedStatus });
     }
     const data = await res.json();
     const externalId = data.id || data.voice?.id || data.key || data.voice?.key;

@@ -6,6 +6,12 @@ enum StudioMode {
 }
 
 enum ApiProviderType {
+  nara(
+    'nara',
+    'Nara AI (Myanmar)',
+    'မြန်မာအသံ အစစ် ၄ မျိုး (Free • Apache 2.0)',
+    'https://naraaudio.app',
+  ),
   openrouter(
     'openrouter',
     'OpenRouter (All-in-One)',
@@ -130,6 +136,34 @@ class VoiceProfile {
   final bool isCloned;
 
   static const List<VoiceProfile> defaults = [
+    VoiceProfile(
+      id: 'shoon',
+      name: 'ရွှန်း (Nara AI)',
+      gender: 'female',
+      provider: ApiProviderType.nara,
+      tagMm: 'မြန်မာအစစ် • Free',
+    ),
+    VoiceProfile(
+      id: 'thazin',
+      name: 'သဇင် (Nara AI)',
+      gender: 'female',
+      provider: ApiProviderType.nara,
+      tagMm: 'နူးညံ့ • Free',
+    ),
+    VoiceProfile(
+      id: 'ko-banyar',
+      name: 'ကိုဗညား (Nara AI)',
+      gender: 'male',
+      provider: ApiProviderType.nara,
+      tagMm: 'ပုံပြော • Free',
+    ),
+    VoiceProfile(
+      id: 'htet-myat',
+      name: 'ထက်မြတ် (Nara AI)',
+      gender: 'male',
+      provider: ApiProviderType.nara,
+      tagMm: 'သွက်လက် • Free',
+    ),
     VoiceProfile(
       id: 'Puck',
       name: 'ကိုပက် (Puck)',

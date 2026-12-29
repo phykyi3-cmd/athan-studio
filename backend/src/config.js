@@ -59,6 +59,9 @@ export const config = {
   outputsDir: path.join(STORAGE_DIR, 'outputs'),
   uploadsDir: path.join(STORAGE_DIR, 'uploads'),
   dbPath: path.join(STORAGE_DIR, 'db.json'),
+  naraModelDir: process.env.NARA_MODEL_DIR
+    ? path.resolve(process.env.NARA_MODEL_DIR)
+    : path.join(ROOT_DIR, 'models', 'nara-mini-v1'),
   webDistDir: process.env.WEB_DIST_DIR
     ? path.resolve(process.env.WEB_DIST_DIR)
     : path.resolve(ROOT_DIR, '../app/build/web'),
@@ -75,7 +78,9 @@ export function ensureStorageDirs() {
 }
 
 export function getAvailablePaidProviders() {
+  const naraReady = fs.existsSync(path.join(config.naraModelDir, 'onnx', 'shoon', 'encoder.onnx'));
   return {
+    nara: naraReady,
     openrouter: Boolean(config.keys.openrouter),
     gemini: Boolean(config.keys.gemini),
     fish: Boolean(config.keys.fish),
